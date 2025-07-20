@@ -8,10 +8,5 @@ provider "aws" {
 }
 
 locals {
-  cluster_name = "cloud-design-${random_string.suffix.result}"
-}
-
-resource "random_string" "suffix" {
-  length  = 8
-  special = false
+  cluster_name = "cloud-design"
 }
