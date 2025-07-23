@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-app
+spec:
+  selector:
+    app: inventory-app
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-app-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory-app
+  template:
+    metadata:
+      labels:
+        app: inventory-app
+    spec:
+      initContainers:
+        - name: wait-for-inventory-database
+          image: busybox
+          command:
+            - sh
+            - -c
+            - |
+              echo "Waiting for Postgres..."
+              until nc -z inventory-database 5432; do
+                echo "Waiting for inventory-database:5432..."
+                sleep 2
+              done
+              echo "Postgres is up"
+      containers:
+        - name: inventory-app
+          image: yoows/inventory-app:v1
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_HOST
+              value: "inventory-database"
+            - name: PORT
+              value: "8080"
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-database-secret
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-database-secret
+                  key: POSTGRES_PASSWORD
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-database-secret
+                  key: POSTGRES_DB
+            - name: RABBITMQ_HOST
+              value: "rabbitmq-service"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "100m"
+            limits:
+              memory: "1G"
+              cpu: "250m"
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: inventory-app-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: inventory-app-deployment
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60

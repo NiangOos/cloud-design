@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: inventory-database
+spec:
+  selector:
+    matchLabels:
+      app: inventory-database
+  serviceName: inventory-database
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: inventory-database
+    spec:
+      containers:
+        - name: inventory-database
+          image: yoows/inventory-database:v1
+          ports:
+            - containerPort: 5432
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-database-secret
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-database-secret
+                  key: POSTGRES_PASSWORD
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-database-secret
+                  key: POSTGRES_DB
+          volumeMounts:
+            - name: inventory-database-data
+              mountPath: /var/lib/postgresql/data
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - pg_isready -U "$DB_USER" -d "$DB_NAME"
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - pg_isready -U "$DB_USER" -d "$DB_NAME"
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+  volumeClaimTemplates:
+    - metadata:
+        name: inventory-database-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-database
+spec:
+  selector:
+    app: inventory-database
+  ports:
+    - port: 5432
+      targetPort: 5432

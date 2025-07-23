@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: billing-app
+spec:
+  selector:
+    matchLabels:
+      app: billing-app
+  serviceName: billing-app
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: billing-app
+    spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox
+          command:
+            - sh
+            - -c
+            - |
+              echo "Waiting for Postgres..."
+              until nc -z billing-db 5432; do
+                echo "Waiting for billing-db:5432..."
+                sleep 2
+              done
+              echo "Postgres is up"
+      containers:
+        - name: billing-app
+          image: yoows/billing-app:v1
+          ports:
+            - containerPort: 8080
+          env:
+            - name: RABBITMQ_URL
+              valueFrom:
+                secretKeyRef:
+                  name: billing-app-secret
+                  key: RABBITMQ_URL
+            - name: POSTGRES_URL
+              valueFrom:
+                secretKeyRef:
+                  name: billing-app-secret
+                  key: POSTGRES_URL
+            - name: BILLING_QUEUE
+              valueFrom:
+                secretKeyRef:
+                  name: billing-app-secret
+                  key: BILLING_QUEUE
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-app
+spec:
+  selector:
+    app: billing-app
+  ports:
+    - port: 80
+      targetPort: 8080
+  type: ClusterIP
