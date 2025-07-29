@@ -13,6 +13,8 @@ spec:
       labels:
         app: billing-db
     spec:
+      nodeSelector:
+        topology.kubernetes.io/zone: us-east-1c
       containers:
         - name: billing-db
           image: yoows/billing-database:v1

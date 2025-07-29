@@ -13,9 +13,11 @@ spec:
       labels:
         app: rabbitmq-service
     spec:
+      securityContext:
+        fsGroup: 999
       containers:
         - name: rabbitmq-service
-          image: yoows/rabbitmq:v1
+          image: rabbitmq:3.12-alpine
           ports:
             - containerPort: 5672
           env:
@@ -31,7 +33,7 @@ spec:
                   key: RABBITMQ_DEFAULT_PASS
           volumeMounts:
             - name: rabbitmq-data
-              mountPath: /var/lib/rabbitmq/mnesia
+              mountPath: /var/lib/rabbitmq
   volumeClaimTemplates:
     - metadata:
         name: rabbitmq-data
@@ -45,7 +47,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: rabbitmq-service
+  name: rabbitmq-serviceç
 spec:
   selector:
     app: rabbitmq-service
