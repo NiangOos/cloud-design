@@ -1,160 +1,154 @@
-# Cloud-Design
+# Cloud-Design : Demo Terraform avec Docker
 
-## 🌐 Project Overview
+## Qu'est-ce que Terraform ?
 
-This project is part of the **Cloud-Design** challenge, which aims to demonstrate DevOps and cloud skills by deploying a scalable, secure, and observable microservices-based architecture on **Amazon Web Services (AWS)**.
+**Terraform** est un outil d'**Infrastructure as Code (IaC)** cree par HashiCorp.
+Il permet de definir, provisionner et gerer une infrastructure via des fichiers de configuration declaratifs (`.tf`).
 
-## 🎯 Objectives
+### Concepts cles
 
-- Provision AWS infrastructure using **Terraform (IaC)**
-- Deploy containerized microservices to an **Amazon EKS (Kubernetes)** cluster
-- Implement service discovery, scaling, and secure inter-service communication
-- Secure databases and sensitive components using VPC and Kubernetes secrets
-- Implement **monitoring**, **logging**, and **cost-effective** auto-scaling
-- Use **AWS Cognito** (or similar) to manage authentication for public endpoints
+| Concept        | Description                                                    |
+|----------------|----------------------------------------------------------------|
+| **Provider**   | Plugin qui connecte Terraform a une plateforme (AWS, Docker, GCP...) |
+| **Resource**   | Element d'infrastructure a creer (container, reseau, VM...)    |
+| **Variable**   | Parametre reutilisable qui rend la config flexible             |
+| **Output**     | Valeur affichee apres le deploiement (URL, nom, IP...)         |
+| **State**      | Fichier (`terraform.tfstate`) qui enregistre l'etat actuel de l'infra |
+| **Plan**       | Apercu des changements avant de les appliquer                  |
 
----
+### Cycle de vie Terraform
 
-## ⚙️ Microservices Architecture
-
-The architecture is composed of the following services:
-
-| Service           | Description                                      | Port  |
-|-------------------|--------------------------------------------------|-------|
-| `inventory-db`    | PostgreSQL database for inventory                | 5432  |
-| `billing-db`      | PostgreSQL database for billing                  | 5432  |
-| `inventory-app`   | Microservice for managing inventory data         | 8080  |
-| `billing-app`     | Microservice that processes billing requests     | 8080  |
-| `rabbitmq`        | Message broker used for asynchronous processing  | 5672  |
-| `api-gateway`     | Central API Gateway that routes incoming requests| 3000  |
-
-All microservices are deployed as **containers** inside the Kubernetes cluster.
+```
+terraform init    ->  Telecharge les providers
+terraform plan    ->  Montre ce qui va etre cree/modifie/supprime
+terraform apply   ->  Applique les changements
+terraform destroy ->  Supprime toute l'infrastructure
+```
 
 ---
 
-## 🛠️ Tools & Technologies
+## Architecture de la Demo
 
-- **AWS**
-  - EKS (Elastic Kubernetes Service)
-  - IAM, VPC, Subnets, LoadBalancer, ACM (planned)
-  - AWS Cognito (planned)
-- **Terraform** – Provision infrastructure (EKS, VPC, networking)
-- **Docker** – Containerization of each microservice
-- **Kubernetes** – Deployment, scaling, and service management
-- **RabbitMQ** – Messaging queue for decoupled communication
-- **Prometheus & Grafana** – (Planned) Monitoring and metrics
-- **Kubernetes Secrets** – Store database and service credentials securely
+Cette demo reproduit l'architecture microservices du projet cloud-design **en local** avec Docker,
+geree entierement par Terraform :
+
+```
+                   Docker Network
+          (cloud-design-network)
+         ┌──────────────────────────────────┐
+         │                                  │
+         │  ┌────────────────────────────┐  │
+ :3000 ──┼──│      API Gateway           │  │
+         │  │   (yoows/api-gateway:v1)   │  │
+         │  └─────────┬──────────────────┘  │
+         │            │                     │
+         │     ┌──────┴──────┐              │
+         │     │             │              │
+         │  ┌──▼──────────┐ ┌▼───────────┐ │
+         │  │inventory-app│ │billing-app │ │
+         │  │  (port 8080)│ │ (port 8080)│ │
+         │  └──┬──────────┘ └┬───────────┘ │
+         │     │             │              │
+         │  ┌──▼──────────┐ ┌▼───────────┐ │
+         │  │inventory-db │ │billing-db  │ │
+         │  │ (PostgreSQL)│ │(PostgreSQL)│ │
+         │  │  DB: movies │ │ DB: orders │ │
+         │  └─────────────┘ └────────────┘ │
+         │                                  │
+         └──────────────────────────────────┘
+```
+
+- **API Gateway** : point d'entree unique, seul container expose sur le port 3000
+- **inventory-app** : microservice de gestion d'inventaire, connecte a inventory-db
+- **billing-app** : microservice de facturation, connecte a billing-db
+- **inventory-db** : base PostgreSQL (DB: movies), accessible uniquement dans le reseau interne
+- **billing-db** : base PostgreSQL (DB: orders), accessible uniquement dans le reseau interne
 
 ---
 
-## 🧱 Infrastructure Diagram
+## Pre-requis
 
-![architecture-diagram](./Architecture.png) <!-- You should add a real diagram here -->
+- [Docker](https://docs.docker.com/get-docker/) installe et lance
+- [Terraform](https://developer.hashicorp.com/terraform/install) installe (v1.0+)
 
 ---
 
-## 🚀 Deployment Steps
+## Lancer la Demo
 
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/your-repo/cloud-design.git
-cd cloud-design
-````
-
-### 2. Deploy the Infrastructure
-
-Make sure you have `terraform` and `kubectl` installed and configured.
+### 1. Initialiser Terraform
 
 ```bash
 terraform init
+```
+
+Terraform telecharge le provider Docker (`kreuzwerker/docker`).
+
+### 2. Visualiser le plan
+
+```bash
+terraform plan
+```
+
+Terraform affiche toutes les ressources qui seront creees :
+- 1 reseau Docker
+- 5 images Docker (2 DB + 2 apps + 1 gateway)
+- 5 containers
+- 2 volumes persistants
+
+### 3. Deployer l'infrastructure
+
+```bash
 terraform apply
 ```
 
-This will provision:
+Tapez `yes` pour confirmer. Terraform cree toute l'infrastructure.
 
-* VPC with public and private subnets
-* EKS cluster with a managed node group
-* Security groups and IAM roles
-
-### 3. Configure `kubectl` Context
+### 4. Verifier
 
 ```bash
-aws eks --region us-east-1 update-kubeconfig --name cloud-design
+# Voir les containers qui tournent
+docker ps
+
+# Tester l'API Gateway
+curl http://localhost:3000
 ```
 
-### 4. Apply Kubernetes Manifests
+- **API Gateway** : http://localhost:3000
+
+### 5. Detruire l'infrastructure
 
 ```bash
-kubectl apply -f Manifests/secrets/
-kubectl apply -f Manifests/
+terraform destroy
+```
+
+Tapez `yes`. Tout est supprime proprement.
+
+---
+
+## Structure des Fichiers
+
+```
+.
+├── main.tf            # Provider configuration (Docker)
+├── variables.tf       # Input variables (credentials, ports)
+├── network.tf         # Docker network (equivalent of a VPC)
+├── databases.tf       # PostgreSQL containers + persistent volumes
+├── applications.tf    # Inventory & billing app containers
+├── gateway.tf         # API Gateway container (single entry point)
+├── outputs.tf         # Output values (URLs, container names)
+└── README.md
 ```
 
 ---
 
-## 🔐 Security
+## Points cles pour la presentation
 
-* **Secrets**: All passwords, database URLs, and tokens are stored securely using Kubernetes Secrets.
-* **Private Databases**: Both PostgreSQL services are only accessible within the cluster.
-* **API Gateway**: To be secured via HTTPS (via AWS Certificate Manager) and authenticated with AWS Cognito.
-* **Network Isolation**: Apps run in private subnets behind a VPC.
-
----
-
-## 📈 Monitoring & Observability (Planned)
-
-* Integrate **Prometheus** and **Grafana** using Helm charts or Kubernetes manifests.
-* Use **AWS CloudWatch** for node-level and infrastructure logs.
-* Optionally set up the **ELK Stack** for application-level logging.
+1. **Declaratif** : on decrit l'etat souhaite, Terraform s'occupe du comment
+2. **Idempotent** : relancer `apply` ne change rien si l'infra est deja a jour
+3. **Plan** : on voit les changements avant de les appliquer (pas de surprise)
+4. **State** : Terraform sait ce qui existe deja grace au fichier d'etat
+5. **Modulaire** : chaque fichier gere un aspect de l'infra (reseau, BDD, apps, gateway)
+6. **Reproductible** : n'importe qui peut cloner le repo et `apply` pour obtenir la meme infra
+7. **Multi-provider** : le meme langage HCL fonctionne pour AWS, GCP, Azure, Docker, etc.
 
 ---
-
-## 📦 Auto-Scaling & Load Balancing
-
-* **Horizontal Pod Autoscaler (HPA)** is enabled for `api-gateway` and `inventory-app`
-* CPU usage is monitored to trigger pod scaling
-* The API Gateway is exposed via a **LoadBalancer**
-
----
-
-## 🧪 Testing Checklist
-
-* [x] Microservices deployed successfully in EKS
-* [x] Databases are reachable from their corresponding apps
-* [x] RabbitMQ handles billing queues correctly
-* [x] Horizontal scaling is functional
-* [ ] Cognito authentication in place
-* [ ] Monitoring dashboards available
-* [ ] API exposed via HTTPS with valid SSL certificate
-
----
-
-## 🧾 Role Play Preparation
-
-Be ready to explain:
-
-* Why you chose EKS over ECS
-* How VPC architecture ensures security and isolation
-* How Terraform modules promote reusability and maintainability
-* Cost optimization strategies (auto-scaling, node sizing, cleanup)
-* Plans for observability and failure recovery
-
----
-
-## 📋 Future Improvements
-
-* Add **AWS Cognito** authentication to public services
-* Integrate **HTTPS via AWS ACM**
-* Implement full **CI/CD pipeline** with GitHub Actions
-* Enable **PodDisruptionBudgets** and **Node Affinity Rules**
-
----
-
-## 👨‍💻 Author
-
-Cloud & DevOps Engineer 🇸🇳 Based in Senegal
-* **niangoos** [@niangoos](https://github.com/niangoos)
-* **yoows** [@yoows](https://github.com/yoows)
-
-
-

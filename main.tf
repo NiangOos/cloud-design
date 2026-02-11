@@ -1,12 +1,19 @@
-provider "kubernetes" {
-  host                   = module.eks.cluster_endpoint
-  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
+# ──────────────────────────────────────────────
+# Terraform Configuration & Provider
+# ──────────────────────────────────────────────
+# This block tells Terraform which providers we need.
+# A provider is a plugin that lets Terraform manage
+# a specific platform (here: Docker).
+
+terraform {
+  required_providers {
+    docker = {
+      source  = "kreuzwerker/docker"
+      version = "~> 3.0"
+    }
+  }
 }
 
-provider "aws" {
-  region = var.region
-}
-
-locals {
-  cluster_name = "cloud-design"
-}
+# Configure the Docker provider.
+# By default it connects to the local Docker daemon.
+provider "docker" {}
