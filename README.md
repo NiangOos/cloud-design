@@ -49,7 +49,7 @@ All microservices are deployed as **containers** inside the Kubernetes cluster.
 
 ## 🧱 Infrastructure Diagram
 
-![architecture-diagram](./images/cloud-design-architecture.png) <!-- You should add a real diagram here -->
+![architecture-diagram](./Architecture.png) <!-- You should add a real diagram here -->
 
 ---
 
